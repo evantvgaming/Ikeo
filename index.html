@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ikeo - Boutique</title>
+  <style>
+    body{margin:0;font-family:Arial;background:#f4f6fb;color:#1d2433}
+    header{background:#0b3d91;color:white;padding:18px;display:flex;justify-content:space-between;align-items:center;gap:15px;position:sticky;top:0;z-index:10}
+    h1,h2,h3,p{margin-top:0}
+    nav button,button{border:0;border-radius:12px;padding:10px 14px;font-weight:bold;cursor:pointer}
+    .main{background:#ffcc00;color:#111}
+    main{max-width:1100px;margin:auto;padding:25px}
+    .hero,.box,.card{background:white;border-radius:22px;padding:22px;box-shadow:0 8px 25px #0001;margin-bottom:22px}
+    .hero h2{font-size:45px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px}
+    .pic{font-size:65px;background:linear-gradient(145deg,#dfe8ff,#fff);padding:35px;text-align:center;border-radius:18px}
+    .price{font-size:22px;font-weight:bold;color:#0b3d91}
+    input,textarea,select{width:100%;padding:11px;border:2px solid #d6dcea;border-radius:12px;margin:6px 0 12px}
+    textarea{min-height:70px}
+    iframe{width:100%;height:330px;border:6px solid #1d2433;border-radius:20px;background:white}
+    #cartPanel{position:fixed;right:0;top:0;width:min(430px,100%);height:100vh;background:white;z-index:50;padding:20px;box-shadow:-10px 0 30px #0004;transform:translateX(105%);transition:.25s;overflow:auto}
+    #cartPanel.open{transform:translateX(0)}
+    .cartHead{display:flex;justify-content:space-between;align-items:center}
+    .cartItem{border-bottom:1px solid #ddd;padding:12px 0}
+    pre{white-space:pre-wrap;background:#111827;color:white;padding:18px;border-radius:16px}
+    footer{text-align:center;padding:25px;color:#666}
+    @media(max-width:700px){header{flex-direction:column}.hero h2{font-size:32px}}
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🪑 Ikeo</h1>
+    <p>Meubles, peluches, mobilier et bazar de maison</p>
+  </div>
+  <button class="main" onclick="toggleCart()">🛒 Panier <span id="cartCount">0</span></button>
+</header>
+
+<div id="cartPanel">
+  <div class="cartHead">
+    <h2>Ton panier</h2>
+    <button onclick="toggleCart()">✕</button>
+  </div>
+
+  <div id="cartItems"></div>
+  <h2>Total : <span id="cartTotal">0,00 €</span></h2>
+
+  <h3>Paiement / Livraison</h3>
+  <input id="prenom" placeholder="Prénom de l’acheteur">
+  <input id="nom" placeholder="Nom de l’acheteur">
+  <textarea id="adresse" placeholder="Lieu de livraison"></textarea>
+
+  <select id="paiement">
+    <option>Sur place</option>
+    <option>À la livraison</option>
+    <option>Lien de paiement externe</option>
+    <option>Autre moyen</option>
+  </select>
+
+  <button class="main" onclick="faireRecu()">Créer le reçu</button>
+  <button onclick="telechargerRecu()" id="downloadBtn" disabled>Télécharger le reçu</button>
+</div>
+
+<main>
+  <section class="hero">
+    <h2>Le magasin où ton salon devient un boss final 💀</h2>
+    <p>Ajoute des meubles, peluches et objets au panier. Puis crée ton reçu.</p>
+  </section>
+
+  <section class="box">
+    <h2>📺 Écran internet</h2>
+    <p>Colle un lien internet. Certains sites peuvent bloquer l’affichage, c’est normal.</p>
+    <input id="urlInput" placeholder="https://exemple.com">
+    <button class="main" onclick="chargerLien()">Charger le lien</button>
+    <br><br>
+    <iframe id="ecran" src="about:blank"></iframe>
+  </section>
+
+  <section>
+    <h2>Articles</h2>
+    <div class="grid" id="produits"></div>
+  </section>
+
+  <section class="box">
+    <h2>Reçu</h2>
+    <pre id="recu">Aucun reçu pour l’instant.</pre>
+  </section>
+</main>
+
+<footer>
+  Site fictif pour GitHub Pages. Aucun vrai paiement n’est traité.
+</footer>
+
+<script>
+const produits = [
+  {nom:"Chaise Royale", prix:39.99, emoji:"🪑"},
+  {nom:"Canapé Nuage", prix:299.99, emoji:"🛋️"},
+  {nom:"Table en bois", prix:149.99, emoji:"🪵"},
+  {nom:"Lampe Lune", prix:24.99, emoji:"💡"},
+  {nom:"Peluche Ours", prix:19.99, emoji:"🧸"},
+  {nom:"Peluche Canard", prix:14.99, emoji:"🦆"},
+  {nom:"Armoire Titan", prix:229.99, emoji:"🚪"},
+  {nom:"Tapis Moelleux", prix:59.99, emoji:"🟫"},
+  {nom:"Bureau Gamer", prix:189.99, emoji:"🖥️"},
+  {nom:"Étagère", prix:49.99, emoji:"📚"},
+  {nom:"Lit Dragon", prix:349.99, emoji:"🛏️"},
+  {nom:"Coussin Patate", prix:11.99, emoji:"🥔"}
+];
+
+let panier = [];
+let dernierRecu = "";
+
+function euro(n){
+  return n.toLocaleString("fr-FR",{style:"currency",currency:"EUR"});
+}
+
+function afficherProduits(){
+  document.getElementById("produits").innerHTML = produits.map((p,i)=>`
+    <div class="card">
+      <div class="pic">${p.emoji}</div>
+      <h3>${p.nom}</h3>
+      <p class="price">${euro(p.prix)}</p>
+      <button class="main" onclick="ajouter(${i})">Ajouter au panier</button>
+    </div>
+  `).join("");
+}
+
+function ajouter(i){
+  let item = panier.find(x=>x.nom===produits[i].nom);
+  if(item){ item.qte++; }
+  else{ panier.push({...produits[i], qte:1}); }
+  afficherPanier();
+  document.getElementById("cartPanel").classList.add("open");
+}
+
+function retirer(i){
+  panier.splice(i,1);
+  afficherPanier();
+}
+
+function total(){
+  return panier.reduce((s,p)=>s+p.prix*p.qte,0);
+}
+
+function afficherPanier(){
+  document.getElementById("cartCount").textContent = panier.reduce((s,p)=>s+p.qte,0);
+  document.getElementById("cartTotal").textContent = euro(total());
+
+  if(panier.length===0){
+    document.getElementById("cartItems").innerHTML = "<p>Panier vide. Triste comme un PNJ sans quête.</p>";
+    return;
+  }
+
+  document.getElementById("cartItems").innerHTML = panier.map((p,i)=>`
+    <div class="cartItem">
+      <strong>${p.emoji} ${p.nom}</strong><br>
+      Quantité : ${p.qte}<br>
+      Prix : ${euro(p.prix*p.qte)}<br>
+      <button onclick="retirer(${i})">Retirer</button>
+    </div>
+  `).join("");
+}
+
+function toggleCart(){
+  document.getElementById("cartPanel").classList.toggle("open");
+}
+
+function chargerLien(){
+  let url = document.getElementById("urlInput").value.trim();
+  if(!url) return;
+  if(!url.startsWith("http://") && !url.startsWith("https://")){
+    url = "https://" + url;
+  }
+  document.getElementById("ecran").src = url;
+}
+
+function faireRecu(){
+  const prenom = document.getElementById("prenom").value.trim();
+  const nom = document.getElementById("nom").value.trim();
+  const adresse = document.getElementById("adresse").value.trim();
+  const paiement = document.getElementById("paiement").value;
+
+  if(panier.length===0){
+    alert("Le panier est vide.");
+    return;
+  }
+
+  if(!prenom || !nom || !adresse){
+    alert("Remplis le prénom, le nom et le lieu de livraison.");
+    return;
+  }
+
+  const lignes = panier.map(p => `- ${p.nom} x${p.qte} : ${euro(p.prix*p.qte)}`).join("\n");
+
+  dernierRecu =
+`REÇU - IKEO
+
+Acheteur :
+${prenom} ${nom}
+
+Lieu de livraison :
+${adresse}
+
+Paiement choisi :
+${paiement}
+
+Articles :
+${lignes}
+
+TOTAL : ${euro(total())}
+
+Merci pour votre achat.
+Aucun vrai paiement n’a été traité sur ce site.`;
+
+  document.getElementById("recu").textContent = dernierRecu;
+  document.getElementById("downloadBtn").disabled = false;
+}
+
+function telechargerRecu(){
+  const blob = new Blob([dernierRecu], {type:"text/plain;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "recu-ikeo.txt";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+afficherProduits();
+afficherPanier();
+</script>
+
+</body>
+</html>
